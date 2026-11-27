@@ -1,0 +1,71 @@
+// ============================================================
+// Sales Performance Dashboard - DAX
+// Table names used: Sales_Data (fact), Date (calendar table)
+// ============================================================
+
+// ---------- 1. DATE TABLE (Modeling > New table) ----------
+Date =
+ADDCOLUMNS (
+    CALENDAR ( DATE ( 2023, 1, 1 ), DATE ( 2025, 12, 31 ) ),
+    "Year", YEAR ( [Date] ),
+    "Month Number", MONTH ( [Date] ),
+    "Month", FORMAT ( [Date], "MMM" ),
+    "Year-Month", FORMAT ( [Date], "YYYY-MM" ),
+    "Quarter", "Q" & QUARTER ( [Date] )
+)
+// After creating: select Month column > Column tools > Sort by column > Month Number
+// Mark as date table: Table tools > Mark as date table > Date
+
+// ---------- 2. CORE MEASURES ----------
+Total Sales = SUM ( Sales_Data[Sales] )
+
+Total Profit = SUM ( Sales_Data[Profit] )
+
+Total Orders = DISTINCTCOUNT ( Sales_Data[Order ID] )
+
+Total Quantity = SUM ( Sales_Data[Quantity] )
+
+Total Customers = DISTINCTCOUNT ( Sales_Data[Customer ID] )
+
+Profit Margin % = DIVIDE ( [Total Profit], [Total Sales], 0 )
+
+Average Order Value = DIVIDE ( [Total Sales], [Total Orders], 0 )
+
+Average Discount % = AVERAGE ( Sales_Data[Discount] )
+
+// ---------- 3. TIME INTELLIGENCE ----------
+Sales Last Year = CALCULATE ( [Total Sales], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+
+Profit Last Year = CALCULATE ( [Total Profit], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+
+Sales YoY % = DIVIDE ( [Total Sales] - [Sales Last Year], [Sales Last Year] )
+
+Profit YoY % = DIVIDE ( [Total Profit] - [Profit Last Year], [Profit Last Year] )
+
+Sales YTD = TOTALYTD ( [Total Sales], 'Date'[Date] )
+
+// ---------- 4. ANALYSIS MEASURES ----------
+Loss-Making Orders =
+CALCULATE ( [Total Orders], FILTER ( Sales_Data, Sales_Data[Profit] < 0 ) )
+
+Loss-Making Orders % = DIVIDE ( [Loss-Making Orders], [Total Orders], 0 )
+
+Sales % of Total =
+DIVIDE ( [Total Sales], CALCULATE ( [Total Sales], ALL ( Sales_Data ) ) )
+
+// ---------- 5. HELPER COLUMNS (New column on Sales_Data) ----------
+Discount Band =
+SWITCH (
+    TRUE (),
+    Sales_Data[Discount] = 0, "No Discount",
+    Sales_Data[Discount] <= 0.2, "Low (1-20%)",
+    Sales_Data[Discount] <= 0.4, "Medium (21-40%)",
+    "High (>40%)"
+)
+
+Profit Status =
+IF ( Sales_Data[Profit] >= 0, "Profit", "Loss" )
+
+// ---------- 6. DYNAMIC TITLE (optional) ----------
+Selected Region Title =
+"Sales Performance - " & SELECTEDVALUE ( Sales_Data[Region], "All Regions" )
